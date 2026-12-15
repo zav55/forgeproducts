@@ -1,0 +1,6 @@
+# Forge Products
+
+Forge's own product system: turn a creator's real content and expertise into a finished digital product, its sales page and launch copy, and publish it to Whop with the revenue split ready (Forge Auto Split).
+
+- Spec (incl. research and stages): [docs/SPEC.md](docs/SPEC.md)
+- Claude Code build prompt (v1): [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md)
