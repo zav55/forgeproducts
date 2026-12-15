@@ -31,18 +31,19 @@ Turn a creator's real content and expertise into a finished digital product (ebo
 ## Stages
 | Stage | Scope | When |
 |---|---|---|
-| v1 (launch) | Agents 4, 5, 6 (ebook only), 7 (sales page + emails + posts), 8 (publish to Whop → Auto Split). Builder types the creator's niche and audience in by hand. | ~3 days, before launch |
-| v2 | Agents 1–3 (auto research, UVZ, method map); courses and challenges | After the first real launch |
+| v1 (launch) | Agent 1 (creator audit from data already in Forge), agent 2 (opportunity: 3 scored product directions), agent 3 folded into the charter, agents 4, 5, 6 (ebook only), 7 (sales page + emails + posts), 8 (publish to Whop → Auto Split). | ~4 days, before launch |
+| v2 | Fresh deep research beyond Forge's saved data (comment mining at scale, competitor product check), courses and challenges | After the first real launch |
 | v3 | Idea validation, chatbot per product, template library from products that sold, sales analytics | With launch data |
 
 ## v1 screens
-1. **Products** — list with status (Brief / Charter / Interview / Building / Launch kit / Published).
-2. **New product (brief)** — 6 questions: creator, niche, audience, the problem it solves, format (ebook in v1), price.
-3. **Charter** — AI draft, editable; **Send to creator** (public link) → creator taps Approve or leaves notes.
-4. **Interview** — AI writes ~10 questions from the charter; creator answers on a public link by text or voice note (transcribed).
-5. **Build** — chapter list; each chapter: Generate · Edit · Regenerate; worksheets; cover (Gemini image); **Export PDF**.
-6. **Launch kit** — sales page copy, 3–5 emails, 5 posts, story scripts, DM scripts; all editable, copy buttons.
-7. **Publish** — creates the Whop product, uploads the PDF (or course lessons later), sets the price, returns the checkout link → **Set up split** (opens Forge Auto Split with the product).
+1. **Products** — list with status (Audit / Charter / Interview / Building / Launch kit / Published).
+2. **New product** — **Pick creator from Forge** (Pipeline / Scan / Deal Room). Everything Forge already knows about the creator loads automatically: profile, followers, engagement, niche, scores, saved posts and captions, deep-scan analysis, notes and Deal Room history. If something is missing, it runs the existing ForgeOS Scan for that creator — no new scraper.
+3. **Audit & opportunity** — creator audit (who the audience is, what they ask and struggle with, what content performs, existing products/links, gaps) + **3 product directions**, each with a score, the promise, the format and a suggested price. Builder picks one (or edits it).
+4. **Charter** — AI draft (includes the 3–5 step method map and before/after transformation), editable; **Send to creator** (public link) → creator taps Approve or leaves notes.
+5. **Interview** — AI writes ~10 questions from the charter; creator answers on a public link by text or voice note (transcribed).
+6. **Build** — chapter list; each chapter: Generate · Edit · Regenerate; worksheets; cover (Gemini image); **Export PDF**.
+7. **Launch kit** — sales page copy, 3–5 emails, 5 posts, story scripts, DM scripts; all editable, copy buttons.
+8. **Publish** — creates the Whop product, uploads the PDF (or course lessons later), sets the price, returns the checkout link → **Set up split** (opens Forge Auto Split with the product).
 
 ## Rules (do / don't)
 - DO build from the creator's own answers. DON'T publish a product whose content is only generic AI text.

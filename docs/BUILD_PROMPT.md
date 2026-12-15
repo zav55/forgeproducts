@@ -1,7 +1,7 @@
 You are building **Forge Products v1** in this repo (zav55/forgeproducts). Read `docs/SPEC.md` fully before writing any code — it is the source of truth. Build ONLY the v1 stage; v2 and v3 are later.
 
 ## What it is
-A tool for Forge community builders (monetized members) to turn a creator's expertise into a finished ebook, its sales page and launch copy, and publish it to Whop so Forge Auto Split can split every sale. Flow: brief → charter (creator approves) → creator interview → build chapters → launch kit → publish to Whop → Set up split.
+A tool for Forge community builders (monetized members) to turn a creator's expertise into a finished ebook, its sales page and launch copy, and publish it to Whop so Forge Auto Split can split every sale. Flow: pick creator from Forge → audit & opportunity (3 product directions) → charter (creator approves) → creator interview → build chapters → launch kit → publish to Whop → Set up split.
 
 ## Stack (keep it simple)
 - Frontend: Vite + React + TypeScript, its own Vercel project, mobile-first for creator links, desktop-friendly for builders.
@@ -12,10 +12,12 @@ A tool for Forge community builders (monetized members) to turn a creator's expe
 - Cover image: Gemini image model with the builder's Gemini key. Illustrations only, never real people's faces.
 - PDF export: generate in the browser (e.g. @react-pdf/renderer). Clean layout: cover, table of contents, chapters, worksheets. Inter font.
 - Whop: Whop API with MY business account API key (Supabase secret). Use docs.whop.com — do not guess endpoints. Create the product (as a draft until I publish), attach the PDF as a downloadable file, create the plan/price, return the checkout link. The product is created in MY Whop business.
+- Creator data: Forge already stores creators (ForgeOS Pipeline, Scan results incl. deep scans, Deal Rooms). FIRST inspect zav55/forgeos and the Supabase schema, list every table/function that holds creator data, and show me the mapping before building. Read from them only (never write to ForgeOS tables). If data is missing, call the existing ForgeOS Scan function — do not build a new scraper.
 - Hand-off: **Set up split** button opens Forge Auto Split (zav55/forgesplite) with the Whop product ID.
 
 ## Data (draft)
 - `fp_products`: id, owner_id, creator_name, creator_handle, niche, audience, problem, format, price, status, whop_product_id, checkout_url, created_at.
+- `fp_audits`: product_id, source_refs (which Forge records were used), audit (json), directions (json: 3 scored options), chosen_direction, created_at.
 - `fp_charters`: product_id, content (json), version, creator_status (pending / approved / changes), creator_notes, approved_at.
 - `fp_interviews`: product_id, questions (json), answers (json: text and/or voice transcript + audio path), completed_at.
 - `fp_chapters`: product_id, position, title, content, worksheet, status.
@@ -24,7 +26,7 @@ A tool for Forge community builders (monetized members) to turn a creator's expe
 - Storage bucket `fp_files`: voice notes, covers, PDFs.
 
 ## Screens
-Dark purple theme, Inter font, gradient buttons (`--p:#7b5cf6`, `--p2:#22d3ee`). Calm, simple, every action in 1–3 taps. Exactly the 7 v1 screens in the spec: Products · New product (brief) · Charter · Interview · Build · Launch kit · Publish.
+Dark purple theme, Inter font, gradient buttons (`--p:#7b5cf6`, `--p2:#22d3ee`). Calm, simple, every action in 1–3 taps. Exactly the 8 v1 screens in the spec: Products · New product (pick creator from Forge) · Audit & opportunity · Charter · Interview · Build · Launch kit · Publish.
 
 ## Agent rules (put these in each prompt)
 - Write in the creator's voice using their interview answers. Quote their own examples and stories.
@@ -33,13 +35,13 @@ Dark purple theme, Inter font, gradient buttons (`--p:#7b5cf6`, `--p2:#22d3ee`).
 - End each generation with a short self-check: does it match the charter's promise and audience?
 
 ## Build in phases. Stop after each phase, show me how to test it, list any secrets or setup I must do, and wait for my OK.
-1. **Phase 1 — brief + charter:** tables, login, Products list, New product, AI charter, edit, Send to creator, public approval page.
+1. **Phase 1 — creator + audit + charter:** map Forge's creator data (show me first), tables, login, Products list, Pick creator from Forge, audit, 3 scored directions, pick one, AI charter (with method map), edit, Send to creator, public approval page.
 2. **Phase 2 — interview:** AI questions from the charter, public interview page (text + voice note), transcription, answers shown to the builder.
 3. **Phase 3 — build:** chapters + worksheets (generate / edit / regenerate one at a time), cover, PDF export.
 4. **Phase 4 — launch kit + publish:** sales page, emails, posts, stories, DM scripts; publish to Whop as a draft product with the PDF and price; checkout link; Set up split hand-off. Test with a $1 test product first.
 
 ## Rules (do / don't)
-- DO read existing files before changing them. DON'T build v2/v3 features (auto research, UVZ, courses, chatbots, analytics).
+- DO read existing files before changing them. DON'T build v2/v3 features (new scrapers, large-scale comment mining, competitor checks, courses, chatbots, analytics).
 - DO keep every key in Supabase secrets. DON'T put keys in code or the browser.
 - DO require the creator's charter approval before building, and my approval before publishing.
 - DO create Whop products as drafts. DON'T make a product public without my click.
