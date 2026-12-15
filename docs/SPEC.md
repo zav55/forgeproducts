@@ -39,13 +39,28 @@ Turn a creator's real content and expertise into a finished digital product (ebo
 1. **Products** — list with status (Audit / Charter / Interview / Building / Launch kit / Published).
 2. **New product** — **Pick creator from Forge** (Pipeline / Scan / Deal Room). Everything Forge already knows about the creator loads automatically: profile, followers, engagement, niche, scores, saved posts and captions, deep-scan analysis, notes and Deal Room history. If something is missing, it runs the existing ForgeOS Scan for that creator — no new scraper.
 3. **Audit & opportunity** — creator audit (who the audience is, what they ask and struggle with, what content performs, existing products/links, gaps) + **3 product directions**, each with a score, the promise, the format and a suggested price. Builder picks one (or edits it).
+3b. **Sample product (pitch)** — made BEFORE the creator agrees, from the audit + their public content only: a cover, a 3–5 page preview PDF (intro + one chapter + table of contents), what their audience keeps asking for, and an estimated launch range. Shared as a private preview link the scout attaches to the DM. Every page is marked "Sample made for @creator — not for sale". Opens are tracked so the scout knows when to follow up.
 4. **Charter** — AI draft (includes the 3–5 step method map and before/after transformation), editable; **Send to creator** (public link) → creator taps Approve or leaves notes.
 5. **Interview** — AI writes ~10 questions from the charter; creator answers on a public link by text or voice note (transcribed).
 6. **Build** — chapter list; each chapter: Generate · Edit · Regenerate; worksheets; cover (Gemini image); **Export PDF**.
 7. **Launch kit** — sales page copy, 3–5 emails, 5 posts, story scripts, DM scripts; all editable, copy buttons.
-8. **Publish** — creates the Whop product, uploads the PDF (or course lessons later), sets the price, returns the checkout link → **Set up split** (opens Forge Auto Split with the product).
+8. **Publish (automatic)** — publishes to Zav's Whop automatically once all 4 gates pass: (1) creator approved the charter, (2) quality check passed, (3) everyone accepted the split in Forge Auto Split, (4) $1 test checkout succeeded once for this product. Then it creates the Whop product, uploads the PDF (or course lessons later), sets the price, returns the checkout link → **Set up split** (opens Forge Auto Split with the product).
+
+## Launch-kit extras (v1)
+- **Story polls:** 2–3 Instagram story polls for the creator to check the chosen direction with their real audience.
+- **Quality check (blocks publishing):** no `[ASK CREATOR]` gaps left, not generic AI text, matches the charter promise, no income/medical claims.
+- **7-day launch calendar:** a post, a story and an email for each day.
+
+## Later ideas
+- Pre-sell / founding-price waitlist on Whop before building (right after launch)
+- Buyer onboarding: welcome message, quick-start page, day 1/3/7 check-ins (right after launch)
+- Chapters → 3–5 posts/reels each in Forge Content format (after launch)
+- Product ladder: ebook → challenge → course → community for the same buyers (with sales data)
 
 ## Rules (do / don't)
+- DO mark every sample "Sample made for @creator — not for sale" and keep it as a private link. DON'T publish, sell or post a sample, or use the creator's name publicly before they agree.
+- DO build samples only from public content and the audit. DON'T invent quotes, results or testimonials for the creator.
+- DO label every revenue number as an estimate. DON'T promise income.
 - DO build from the creator's own answers. DON'T publish a product whose content is only generic AI text.
 - DO get the creator's approval on the charter before building. DON'T publish without the builder's approval.
 - DO sell only through the Whop checkout link so Auto Split works. DON'T publish to any other store.
