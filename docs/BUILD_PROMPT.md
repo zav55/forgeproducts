@@ -11,7 +11,7 @@ A tool for Forge community builders (monetized members) to turn a creator's expe
 - Voice notes: transcribe with Gemini Flash-Lite using the builder's Gemini key (Supabase, encrypted).
 - Cover image: Gemini image model with the builder's Gemini key. Illustrations only, never real people's faces.
 - PDF export: generate in the browser (e.g. @react-pdf/renderer). Clean layout: cover, table of contents, chapters, worksheets. Inter font.
-- Whop: Whop API with MY business account API key (Supabase secret). Use docs.whop.com — do not guess endpoints. Create the product (as a draft until I publish), attach the PDF as a downloadable file, create the plan/price, return the checkout link. The product is created in MY Whop business.
+- Whop: Whop API with MY business account API key (Supabase secret). Use docs.whop.com — do not guess endpoints. Create the product (as a draft until all 4 publish gates pass), attach the PDF as a downloadable file, create the plan/price, return the checkout link. The product is created in MY Whop business.
 - Creator data: Forge already stores creators (ForgeOS Pipeline, Scan results incl. deep scans, Deal Rooms). FIRST inspect zav55/forgeos and the Supabase schema, list every table/function that holds creator data, and show me the mapping before building. Read from them only (never write to ForgeOS tables). If data is missing, call the existing ForgeOS Scan function — do not build a new scraper.
 - Hand-off: **Set up split** button opens Forge Auto Split (zav55/forgesplite) with the Whop product ID.
 
@@ -45,7 +45,7 @@ Dark purple theme, Inter font, gradient buttons (`--p:#7b5cf6`, `--p2:#22d3ee`).
 ## Rules (do / don't)
 - DO read existing files before changing them. DON'T build v2/v3 features (new scrapers, large-scale comment mining, competitor checks, courses, chatbots, analytics).
 - DO keep every key in Supabase secrets. DON'T put keys in code or the browser.
-- DO require the creator's charter approval before building, and my approval before publishing.
+- DO require the creator's charter approval before building.
 - DO keep Whop products as drafts until all 4 publish gates pass; then publish automatically. DON'T publish if any gate fails — show which one.
 - DO mark samples "not for sale" and keep them private. DON'T publish or sell a sample or use the creator's name publicly before they agree. DON'T invent quotes, results or testimonials.
 - DON'T copy Monetise / Synthesise content, names or materials.
