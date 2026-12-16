@@ -42,12 +42,11 @@ Functions:
 supabase functions deploy fp_api --project-ref vlemfxzahhvrkegdorpp --no-verify-jwt
 supabase functions deploy fp_public --project-ref vlemfxzahhvrkegdorpp --no-verify-jwt
 ```
-Secrets (new ones for Forge Products; ANTHROPIC_API_KEY, SESSION_SIGNING_SECRET, OWNER_EMAILS already exist for ForgeOS):
-```bash
-supabase secrets set FP_KEY_SECRET="$(openssl rand -base64 32)" FP_LINK_SECRET="$(openssl rand -base64 32)" FP_APP_URL="https://<your-vercel-domain>" --project-ref vlemfxzahhvrkegdorpp
-```
-Optional: `FP_AI_MODEL`, `FP_GEMINI_IMAGE_MODEL`, `FP_GEMINI_TRANSCRIBE_MODEL`, `FP_LINK_DAYS`.
-Never rotate `FP_KEY_SECRET` without re-saving builders' Gemini keys (old ones can't be decrypted).
+Secrets: Forge Products reuses ANTHROPIC_API_KEY, SESSION_SIGNING_SECRET and OWNER_EMAILS from ForgeOS.
+`FP_KEY_SECRET` and `FP_LINK_SECRET` are optional: when unset they are derived from
+SESSION_SIGNING_SECRET with separate labels (see `_fp_shared/config.ts`).
+Optional: `FP_KEY_SECRET`, `FP_LINK_SECRET`, `FP_APP_URL` (default https://forgeproducts.vercel.app), `FP_AI_MODEL`, `FP_GEMINI_IMAGE_MODEL`, `FP_GEMINI_TRANSCRIBE_MODEL`, `FP_LINK_DAYS`.
+Adding/changing `FP_KEY_SECRET` (or rotating SESSION_SIGNING_SECRET while it's unset) means builders must re-save their Gemini keys, and existing creator links stop working.
 
 Web app: its own Vercel project, framework "Vite", build `npm run build`, output `dist`.
 Env vars: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public), later `VITE_AUTO_SPLIT_URL`.
