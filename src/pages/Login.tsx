@@ -24,6 +24,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -45,14 +46,23 @@ export default function Login() {
       await finish(data.session.access_token);
       return;
     }
-    const { error } = await supabase.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true } });
+    // The project's email sender is slow (minutes): Supabase can time out (522)
+    // even though the email still goes out. Only a real refusal stops here;
+    // on a timeout we still open the code screen.
+    // Don't keep people waiting ~100 s: after 15 s, treat it as slow and move on
+    // (the request keeps going in the background and the email still arrives).
+    const send = supabase.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true } });
+    const timedOut = new Promise<{ error: { message: string; status: number } }>((r) =>
+      setTimeout(() => r({ error: { message: "timeout", status: 522 } }), 15000));
+    const { error } = await Promise.race([send, timedOut]);
     setBusy(false);
     if (error) {
       const m = String(error.message || "") + " " + String((error as { status?: number }).status || "");
-      setMsg(/rate|seconds/i.test(m) ? "Too many tries. Wait a minute and try again."
-        : /52\d|50\d|timeout|fetch/i.test(m) ? "The code email didn't go out (the email service timed out). Try again, or sign in with your ForgeOS password."
-        : "We couldn't send the code. Try again, or sign in with your ForgeOS password.");
-      return;
+      if (/rate|seconds/i.test(m)) { setMsg("Too many tries. Wait a minute and try again."); return; }
+      if (!/52\d|50\d|timeout|fetch|network/i.test(m)) { setMsg("We couldn't send the code. Try again, or sign in with your ForgeOS password."); return; }
+      setSlow(true);
+    } else {
+      setSlow(false);
     }
     setEmail(em); setStep("code");
   }
@@ -123,7 +133,10 @@ export default function Login() {
             ) : (
               <motion.form key="code" onSubmit={verify} className="stack"
                 initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }} transition={{ duration: 0.25, ease }}>
-                <p className="muted small">We sent a code to <b style={{ color: "var(--ink)" }}>{email}</b>.</p>
+                <p className="muted small">
+                  {slow ? "The code email is on its way to " : "We sent a code to "}<b style={{ color: "var(--ink)" }}>{email}</b>.
+                  {slow ? " It can take a few minutes, so check spam too. You can also go back and use your ForgeOS password." : ""}
+                </p>
                 <input className="input code-input" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10}
                   placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Code from the email" />
                 <Button type="submit" size="lg" block loading={busy}>Sign in</Button>
