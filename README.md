@@ -4,3 +4,7 @@ Forge's own product system: turn a creator's real content and expertise into a f
 
 - Spec (incl. research and stages): [docs/SPEC.md](docs/SPEC.md)
 - Claude Code build prompt (v1): [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md)
+
+## Build status
+- Phase 1 (creator + audit + sample): see [docs/PHASE-1.md](docs/PHASE-1.md)
+- How to run, deploy and test: [CLAUDE.md](CLAUDE.md)

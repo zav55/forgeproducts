@@ -1,0 +1,11 @@
+# Only the Forge Products functions are configured here. This repo deploys
+# nothing but fp_* functions to the shared ForgeOS project (vlemfxzahhvrkegdorpp).
+project_id = "vlemfxzahhvrkegdorpp"
+
+# Both functions check their own tokens (ForgeOS session token / signed link),
+# so the Supabase JWT gate is off.
+[functions.fp_api]
+verify_jwt = false
+
+[functions.fp_public]
+verify_jwt = false
