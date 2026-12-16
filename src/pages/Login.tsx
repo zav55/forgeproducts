@@ -23,19 +23,56 @@ export default function Login() {
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
-  async function sendCode(e?: React.FormEvent) {
+  // Same as ForgeOS: email + password, or an emailed code when the password is empty.
+  async function next(e?: React.FormEvent) {
     e?.preventDefault();
     const em = email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { setMsg("Enter a valid email."); return; }
-    if (!SUPABASE_ANON_KEY) { setMsg("Sign-in isn't set up yet (missing public key)."); return; }
     setBusy(true); setMsg("");
+    if (password) {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: em, password });
+      setPassword("");
+      if (error || !data.session) {
+        setBusy(false);
+        setMsg(/rate|too many/i.test(error?.message || "") ? "Too many tries. Wait a minute, or leave the password empty to get a code."
+          : "Wrong email or password. No password yet? Leave it empty to get a code.");
+        return;
+      }
+      await finish(data.session.access_token);
+      return;
+    }
     const { error } = await supabase.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true } });
     setBusy(false);
-    if (error) { setMsg(/rate|seconds/i.test(error.message) ? "Too many tries. Wait a minute and try again." : "We couldn't send the code. Try again."); return; }
+    if (error) {
+      const m = String(error.message || "") + " " + String((error as { status?: number }).status || "");
+      setMsg(/rate|seconds/i.test(m) ? "Too many tries. Wait a minute and try again."
+        : /52\d|50\d|timeout|fetch/i.test(m) ? "The code email didn't go out (the email service timed out). Try again, or sign in with your ForgeOS password."
+        : "We couldn't send the code. Try again, or sign in with your ForgeOS password.");
+      return;
+    }
     setEmail(em); setStep("code");
+  }
+
+  /** Supabase session -> ForgeOS verify-email -> the signed ForgeOS session token. */
+  async function finish(accessToken: string) {
+    try {
+      const r = await fetch(FN_BASE + "verify-email", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}`, apikey: SUPABASE_ANON_KEY },
+        body: "{}",
+      });
+      const ent = await r.json().catch(() => null);
+      await supabase.auth.signOut({ scope: "local" });
+      if (!ent?.valid || !ent.session_token) { setMsg(REASONS[ent?.reason] || REASONS.lookup_failed); setBusy(false); return; }
+      lsSet(TOKEN_KEY, ent.session_token);
+      await refresh();
+    } catch {
+      setMsg(REASONS.lookup_failed); setBusy(false);
+    }
   }
 
   async function verify(e?: React.FormEvent) {
@@ -46,18 +83,9 @@ export default function Login() {
     try {
       const { data, error } = await supabase.auth.verifyOtp({ email, token: c, type: "email" });
       if (error || !data.session) throw new Error("code");
-      const r = await fetch(FN_BASE + "verify-email", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${data.session.access_token}`, apikey: SUPABASE_ANON_KEY },
-        body: "{}",
-      });
-      const ent = await r.json().catch(() => null);
-      await supabase.auth.signOut({ scope: "local" });
-      if (!ent?.valid || !ent.session_token) { setMsg(REASONS[ent?.reason] || REASONS.lookup_failed); setBusy(false); return; }
-      lsSet(TOKEN_KEY, ent.session_token);
-      await refresh();
-    } catch (err) {
-      setMsg(String((err as Error)?.message) === "code" ? "That code is wrong or expired. Try again or get a new one." : REASONS.lookup_failed);
+      await finish(data.session.access_token);
+    } catch {
+      setMsg("That code is wrong or expired. Try again or get a new one.");
       setBusy(false);
     }
   }
@@ -77,15 +105,20 @@ export default function Login() {
         <div className="card pad-lg">
           <AnimatePresence mode="wait" initial={false}>
             {step === "email" ? (
-              <motion.form key="email" onSubmit={sendCode} className="stack"
+              <motion.form key="email" onSubmit={next} className="stack"
                 initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.25, ease }}>
                 <label className="field">
                   <span className="label">Your Forge email</span>
                   <input className="input" type="email" inputMode="email" autoComplete="email" autoFocus
                     placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </label>
-                <Button type="submit" size="lg" block loading={busy}>Send me a code</Button>
-                <p className="faint small" style={{ textAlign: "center" }}>Same account as ForgeOS. No new password.</p>
+                <label className="field">
+                  <span className="label">ForgeOS password <span className="faint">(optional)</span></span>
+                  <input className="input" type="password" autoComplete="current-password"
+                    placeholder="Leave empty to get a code" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </label>
+                <Button type="submit" size="lg" block loading={busy}>{password ? "Sign in" : "Send me a code"}</Button>
+                <p className="faint small" style={{ textAlign: "center" }}>Same account as ForgeOS.</p>
               </motion.form>
             ) : (
               <motion.form key="code" onSubmit={verify} className="stack"
