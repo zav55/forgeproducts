@@ -4,13 +4,13 @@ export type ForgeCreator = {
   source: Source; ref: string; name: string | null; handle: string; platform: string | null;
   niche: string | null; followers: number | null; engagement: number | null; grade: string | null;
   fit_score: number | null; bio: string | null; stage: string | null; updated_at: string | null;
-  has_captions: boolean; has_comments: boolean; scanned: boolean;
+  has_captions: boolean; has_comments: boolean; scanned: boolean; has_deep: boolean;
 };
 
 export type CreatorDetail = {
   source: Source; ref: string; handle: string; name: string; niche: string;
   followers: number; engagement: number | null;
-  has_captions: boolean; has_comments: boolean; has_deep: boolean;
+  has_captions: boolean; has_comments: boolean; has_deep: boolean; scanned: boolean;
   deal_room: { id: string; name: string; status: string } | null;
 };
 

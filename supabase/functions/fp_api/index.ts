@@ -59,6 +59,9 @@ function tableFor(source: string) {
   return { pipeline: "so_creators", vault: "so_creator_vault", clip_queue: "so_clip_queue", deal_room: "dealrooms.rooms" }[source] || source;
 }
 
+/** ForgeOS stores "[]" when nothing was saved; that is not data. */
+const hasText = (v: unknown) => typeof v === "string" && v.trim().length > 2 && !["[]", "{}", "null", '""'].includes(v.trim());
+
 // deno-lint-ignore no-explicit-any
 function creatorBasics(d: any) {
   const b = d.base || {};
@@ -68,9 +71,10 @@ function creatorBasics(d: any) {
     niche: p.niche || b.niche || b.post_about || "",
     followers: Number(p.followers ?? b.followers ?? b.follower_count ?? 0) || 0,
     engagement: p.engagement ?? b.engagement ?? null,
-    has_captions: !!(p.raw_captions || b.raw_captions),
-    has_comments: !!(p.top_comments || b.top_comments),
+    has_captions: hasText(p.raw_captions) || hasText(b.raw_captions),
+    has_comments: hasText(p.top_comments) || hasText(b.top_comments),
     has_deep: !!d.deep,
+    scanned: !!(p.scanned_at || b.scanned_at),
   };
 }
 
@@ -236,8 +240,8 @@ const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unkno
     const d = await forgeDetail(who, p.creator_source, p.creator_ref);
     if (!d) fail(404, "not_found", "This creator isn't in your Forge lists any more.");
     const c = creatorBasics(d);
-    if (!c.has_captions && !c.has_comments && !c.has_deep) {
-      fail(409, "needs_scan", "Forge has no captions or comments for this creator yet. Run a scan first.");
+    if (!c.has_deep && !(c.has_captions && c.has_comments)) {
+      fail(409, "needs_scan", "Forge doesn't have this creator's posts and comments yet. Tap \"Get creator data\" first.");
     }
     const out = await generateJson({
       action: "ai.audit", actor: who.email, productId: p.id,

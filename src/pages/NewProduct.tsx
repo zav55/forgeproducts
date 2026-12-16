@@ -16,6 +16,7 @@ export default function NewProduct() {
   const [pick, setPick] = useState<ForgeCreator | null>(null);
   const [detail, setDetail] = useState<CreatorDetail | null>(null);
   const [busy, setBusy] = useState<"" | "scan" | "create">("");
+  const [stage, setStage] = useState("");
 
   const load = () =>
     api<{ creators: ForgeCreator[] }>("creators")
@@ -43,16 +44,20 @@ export default function NewProduct() {
     } catch (e) { toast((e as Error).message, true); setPick(null); }
   }
 
-  async function scan(deep: boolean) {
-    if (!pick) return;
+  // ForgeOS's own Scan, then its deep scan (posts + comments). A deep scan needs
+  // the creator in the Pipeline first, which the normal scan does.
+  async function getData() {
+    if (!pick || !detail) return;
     setBusy("scan");
     try {
-      await api("scan", { handle: pick.handle, deep });
-      toast(deep ? "Deep scan done" : "Scan done. Saved to your Pipeline.");
+      if (!detail.scanned) { setStage("Scanning the profile…"); await api("scan", { handle: pick.handle, deep: false }); }
+      setStage("Reading their posts and comments…");
+      await api("scan", { handle: pick.handle, deep: true });
+      toast("Creator data ready");
       await load();
       setDetail((await api<{ creator: CreatorDetail }>("creator", { source: pick.source, ref: pick.ref })).creator);
     } catch (e) { toast((e as Error).message, true); }
-    setBusy("");
+    setStage(""); setBusy("");
   }
 
   async function create() {
@@ -64,7 +69,7 @@ export default function NewProduct() {
     } catch (e) { toast((e as Error).message, true); setBusy(""); }
   }
 
-  const ready = !!detail && (detail.has_captions || detail.has_comments || detail.has_deep);
+  const ready = !!detail && (detail.has_deep || (detail.has_captions && detail.has_comments));
 
   return (
     <Page>
@@ -141,13 +146,15 @@ export default function NewProduct() {
                   <Stat k="Niche" v={detail.niche || "—"} small />
                 </div>
                 <div className="stack" style={{ gap: 8 }}>
-                  <Have ok={detail.has_captions} text="Captions saved" />
-                  <Have ok={detail.has_comments} text="Audience comments saved" />
-                  <Have ok={detail.has_deep} text="Deep scan" />
+                  <Have ok={detail.scanned} text="Forge Scan" />
+                  <Have ok={detail.has_deep || (detail.has_captions && detail.has_comments)} text="Posts and audience comments (deep scan)" />
                   <Have ok={!!detail.deal_room} text={detail.deal_room ? `Deal Room: ${detail.deal_room.name}` : "No Deal Room yet"} />
                 </div>
                 {!ready && (
-                  <p className="small muted">Forge has no captions or comments for this creator yet. Run ForgeOS Scan first (uses one of your daily scans and saves them to your Pipeline).</p>
+                  <p className="small muted">
+                    To find the right ebook we need their posts and what their audience says in the comments.
+                    This runs ForgeOS Scan{detail.scanned ? "'s deep scan" : " and its deep scan"} (uses your daily scans, saves to your Pipeline).
+                  </p>
                 )}
                 <div className="stack">
                   {ready ? (
@@ -155,11 +162,8 @@ export default function NewProduct() {
                       {Icon.spark()} Start product
                     </Button>
                   ) : (
-                    <Button size="lg" block loading={busy === "scan"} disabled={!!busy} onClick={() => scan(false)}>Run Forge Scan</Button>
-                  )}
-                  {ready && !detail.has_deep && (
-                    <Button variant="ghost" block loading={busy === "scan"} disabled={!!busy} onClick={() => scan(true)}>
-                      Run a deep scan first (better audit)
+                    <Button size="lg" block loading={busy === "scan"} disabled={!!busy} onClick={getData}>
+                      {busy === "scan" ? stage || "Working…" : "Get creator data"}
                     </Button>
                   )}
                 </div>

@@ -31,6 +31,7 @@ export function creatorDossier(d: any): string {
     `Already sells a product: ${pick("has_product") === true ? "yes" : pick("has_product") === false ? "no" : "unknown"} ${clip(pick("product_note"), 300)}`,
     `Forge notes: ${clip([pick("observation"), pick("notes"), pick("quick_note"), pick("fit_reason")].filter(Boolean).join(" | "), 1500)}`,
     `Scan verdict: ${clip(pick("scan_verdict"), 300)} ${clip(pick("scan_flags"), 600)}`,
+    `Scan notes: ${clip(pick("scan_extra"), 2500)}`,
     "",
     `RECENT CAPTIONS (their own words):\n${clip(pick("raw_captions"), 12000) || "(none saved)"}`,
     "",
@@ -38,7 +39,7 @@ export function creatorDossier(d: any): string {
     "",
     `TOP COMMENTS FROM THEIR AUDIENCE:\n${clip(pick("top_comments"), 10000) || "(none saved)"}`,
   ];
-  if (d?.deep) lines.push("", `DEEP SCAN (posts read: ${d.deep.posts_read}):\nDemand mined from comments: ${clip(d.deep.mined, 6000)}\nPosts/stats: ${clip(d.deep.data, 8000)}`);
+  if (d?.deep) lines.push("", deepSection(d.deep));
   if (d?.creator_file?.ai) lines.push("", `FORGE CREATOR FILE: ${clip(d.creator_file.ai, 3000)}`);
   if (d?.memory) lines.push("", `WHAT FORGE REMEMBERS: ${clip(d.memory, 2000)}`);
   if (d?.snapshots?.length) lines.push("", `FOLLOWER HISTORY: ${clip(d.snapshots, 1200)}`);
@@ -46,6 +47,28 @@ export function creatorDossier(d: any): string {
   if (d?.deal_room) lines.push("", `DEAL ROOM: ${clip(d.deal_room, 800)}`);
   if (d?.deal_room_messages?.length) lines.push(`DEAL ROOM CHAT (latest, oldest first):\n${clip(d.deal_room_messages.map((m: { body: string }) => "- " + m.body).join("\n"), 5000)}`);
   return lines.join("\n");
+}
+
+/** Deep scan: each post with its caption and audience comments, plus mined demand. */
+// deno-lint-ignore no-explicit-any
+function deepSection(deep: any): string {
+  const posts = Array.isArray(deep?.data?.posts) ? deep.data.posts : [];
+  const out = [`DEEP SCAN (${deep?.posts_read ?? posts.length} posts read)`];
+  if (deep?.data?.profile) out.push(`Profile: ${clip(deep.data.profile, 300)}`);
+  // deno-lint-ignore no-explicit-any
+  posts.slice(0, 20).forEach((p: any, i: number) => {
+    const comments = Array.isArray(p?.comments)
+      // deno-lint-ignore no-explicit-any
+      ? p.comments.slice(0, 15).map((c: any) => "  - " + clip(typeof c === "string" ? c : c?.text ?? c, 240)).join("\n")
+      : clip(p?.comments, 1200);
+    out.push(
+      `POST ${i + 1} (${p?.type || "post"}, ${p?.date || ""}, likes ${p?.likes ?? "?"}, views ${p?.views ?? "?"}, comments ${p?.comments_count ?? "?"})`,
+      `Caption: ${clip(p?.caption, 900)}`,
+      comments ? `Comments:\n${comments}` : "Comments: (none saved)",
+    );
+  });
+  if (deep?.mined) out.push(`WHAT THE AUDIENCE ASKS / WANTS (mined from comments): ${clip(deep.mined, 5000)}`);
+  return out.join("\n");
 }
 
 // ── Audit & opportunity ─────────────────────────────────────────────────
