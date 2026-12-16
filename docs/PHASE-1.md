@@ -22,7 +22,7 @@ Each audit stores the records it used in `fp_audits.source_refs`.
 
 ## Setup before testing
 1. Apply the migration: `supabase db push` (creates only `fp_*` objects and the private `fp_files` bucket).
-2. Set the two new secrets: `FP_KEY_SECRET`, `FP_LINK_SECRET`, plus `FP_APP_URL` (the Vercel address).
+2. No new secrets needed (`FP_KEY_SECRET` / `FP_LINK_SECRET` are optional and derived when unset). Set `FP_APP_URL` only if the app isn't at https://forgeproducts.vercel.app.
 3. Deploy `fp_api` and `fp_public` with `--no-verify-jwt`.
 4. Create the Vercel project from this repo with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 5. In Supabase Auth → URL configuration, nothing new is needed (the code is typed, not a link).

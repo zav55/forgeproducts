@@ -23,12 +23,20 @@ export const CONFIG = {
   bucket: "fp_files",
 };
 
+const sessionSecret = env("SESSION_SIGNING_SECRET");   // ForgeOS login tokens (shared)
+
+// FP_KEY_SECRET / FP_LINK_SECRET are optional. When they're not set, each is
+// derived from the ForgeOS signing secret with its own label, so neither can be
+// used as the other or as a ForgeOS login token. Note: if a secret is added or
+// changed later, saved Gemini keys must be re-entered and old links stop working.
+const derived = (label: string) => (sessionSecret ? `forge-products:${label}:${sessionSecret}` : "");
+
 export const SECRETS = {
   supabaseUrl: env("SB_PROJECT_URL") || env("SUPABASE_URL"),
   serviceKey: env("SB_SERVICE_ROLE_KEY") || env("SUPABASE_SERVICE_ROLE_KEY"),
   anthropicKey: env("ANTHROPIC_API_KEY"),
-  sessionSecret: env("SESSION_SIGNING_SECRET"),   // ForgeOS login tokens (shared)
-  ownerEmails: env("OWNER_EMAILS"),               // ForgeOS admins (shared)
-  keySecret: env("FP_KEY_SECRET"),                // encrypts builders' Gemini keys
-  linkSecret: env("FP_LINK_SECRET"),              // signs creator / preview links
+  sessionSecret,
+  ownerEmails: env("OWNER_EMAILS"),                              // ForgeOS admins (shared)
+  keySecret: env("FP_KEY_SECRET") || derived("gemini-keys"),     // encrypts builders' Gemini keys
+  linkSecret: env("FP_LINK_SECRET") || derived("links"),         // signs creator / preview links
 };
