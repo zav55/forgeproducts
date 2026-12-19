@@ -56,3 +56,39 @@ export async function coverImage(opts: {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return { bytes, mime: part.inlineData.mimeType || "image/png" };
 }
+
+/** Voice note -> text with the builder's Gemini key (Flash-Lite by default). */
+export async function transcribeAudio(opts: {
+  key: string; actor: string; productId: string; bytes: Uint8Array; mime: string;
+}): Promise<string> {
+  let bin = "";
+  const CH = 0x8000;
+  for (let i = 0; i < opts.bytes.length; i += CH) bin += String.fromCharCode(...opts.bytes.subarray(i, i + CH));
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(CONFIG.geminiTranscribeModel)}:generateContent`;
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": opts.key },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [
+        { text: "Transcribe this voice note word for word, in the language it is spoken. Keep the speaker's own words; only fix obvious filler like 'um'. Return only the transcript text." },
+        { inline_data: { mime_type: opts.mime, data: btoa(bin) } },
+      ] }],
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  const txt = await r.text();
+  // deno-lint-ignore no-explicit-any
+  let j: any = null;
+  try { j = JSON.parse(txt); } catch { /* handled below */ }
+  await logEvent({
+    product_id: opts.productId, actor: opts.actor, action: "gemini.transcribe", model: CONFIG.geminiTranscribeModel,
+    input_tokens: j?.usageMetadata?.promptTokenCount, output_tokens: j?.usageMetadata?.candidatesTokenCount,
+    detail: { status: r.status, bytes: opts.bytes.length },
+  });
+  if (r.status === 400 && /api key/i.test(txt)) fail(400, "gemini_key", "The builder's Gemini key was rejected.");
+  if (!r.ok) fail(502, "transcribe_failed", "Couldn't turn the voice note into text. It's saved; we'll try again.");
+  // deno-lint-ignore no-explicit-any
+  const text = (j?.candidates?.[0]?.content?.parts || []).map((p: any) => p?.text || "").join("").trim();
+  if (!text) fail(502, "transcribe_failed", "Couldn't turn the voice note into text. It's saved; we'll try again.");
+  return text.slice(0, 20000);
+}

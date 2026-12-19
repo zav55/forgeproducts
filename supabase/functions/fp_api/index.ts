@@ -1,6 +1,8 @@
 // Forge Products: builder API (signed-in). POST { action, ... } with the ForgeOS
 // session token in the x-forgeos-session header.
 //
+// Phase 2 actions: interview_generate, interview_save_questions, interview_send,
+// interview_link_revoke, interview_transcribe.
 // Phase 1b actions: charter_generate, charter_save, charter_send, charter_link_revoke.
 // Phase 1 actions: me, key_save, key_delete, creators, creator, scan,
 // product_create, products, product, product_update, product_archive,
@@ -17,9 +19,10 @@ import { db, logEvent, must } from "../_fp_shared/db.ts";
 import { CORS, fail, handleError, json, readBody, str } from "../_fp_shared/http.ts";
 import { requireWho, type Who } from "../_fp_shared/session.ts";
 import { generateJson } from "../_fp_shared/ai.ts";
-import { AUDIT_SYSTEM, AuditSchema, auditPrompt, CHARTER_SYSTEM, CharterSchema, charterPrompt, creatorDossier, SAMPLE_SYSTEM, SampleSchema, samplePrompt } from "../_fp_shared/prompts.ts";
+import { AUDIT_SYSTEM, AuditSchema, auditPrompt, CHARTER_SYSTEM, CharterSchema, charterPrompt, creatorDossier, INTERVIEW_SYSTEM, InterviewSchema, interviewPrompt, SAMPLE_SYSTEM, SampleSchema, samplePrompt } from "../_fp_shared/prompts.ts";
 import { launchEstimate } from "../_fp_shared/estimate.ts";
 import { builderGeminiKey, coverImage } from "../_fp_shared/gemini.ts";
+import { transcribeAnswer } from "../_fp_shared/interview.ts";
 
 type Body = Record<string, unknown>;
 const SOURCES = ["pipeline", "vault", "clip_queue", "deal_room"] as const;
@@ -122,6 +125,28 @@ function charterView(c: any) {
   };
 }
 const now = () => new Date().toISOString();
+
+// deno-lint-ignore no-explicit-any
+async function interviewView(iv: any) {
+  if (!iv) return null;
+  // deno-lint-ignore no-explicit-any
+  const answers: Record<string, any> = {};
+  for (const [qid, a] of Object.entries(iv.answers || {}) as [string, Record<string, unknown>][]) {
+    answers[qid] = { ...a, audio_url: await signedUrl((a.audio_path as string) || null, 1800) };
+  }
+  // deno-lint-ignore no-explicit-any
+  const answered = (iv.questions || []).filter((q: any) => {
+    const a = answers[q.id];
+    return a && (String(a.text || "").trim() || String(a.transcript || "").trim() || a.audio_path);
+  }).length;
+  return {
+    id: iv.id, charter_version: iv.charter_version, questions: iv.questions, answers, status: iv.status,
+    answered, total: (iv.questions || []).length, sent_at: iv.sent_at, completed_at: iv.completed_at, updated_at: iv.updated_at,
+    link_live: !!iv.link_token && (!iv.link_expires_at || new Date(iv.link_expires_at) > new Date()),
+    link_expires_at: iv.link_expires_at,
+  };
+}
+const qid = () => "q" + randomId(5);
 
 // ── Actions ─────────────────────────────────────────────────────────────
 const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unknown>> = {
@@ -230,7 +255,8 @@ const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unkno
     const audit = await latest("fp_audits", p.id);
     const sample = await latest("fp_samples", p.id);
     const charter = await latestCharter(p.id);
-    return { product: p, audit, sample: await sampleView(sample), charter: charterView(charter), mine: p.owner_id === who.email };
+    const interview = await latest("fp_interviews", p.id);
+    return { product: p, audit, sample: await sampleView(sample), charter: charterView(charter), interview: await interviewView(interview), mine: p.owner_id === who.email };
   },
 
   async product_update(who, b) {
@@ -252,6 +278,7 @@ const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unkno
     must(await db().from("fp_products").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", p.id), "archive the product");
     await db().from("fp_samples").update({ preview_token: null }).eq("product_id", p.id);
     await db().from("fp_charters").update({ link_token: null }).eq("product_id", p.id);
+    await db().from("fp_interviews").update({ link_token: null }).eq("product_id", p.id);
     await logEvent({ product_id: p.id, actor: who.email, action: "product.archive" });
     return { archived: true };
   },
@@ -455,6 +482,80 @@ const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unkno
     must(await db().from("fp_charters").update({ link_token: null }).eq("product_id", p.id), "turn off the link");
     await logEvent({ product_id: p.id, actor: who.email, action: "charter.link_revoke" });
     return { revoked: true };
+  },
+
+  // ── Phase 2: interview ────────────────────────────────────────────────
+  async interview_generate(who, b) {
+    const p = await loadProduct(who, b.id);
+    const ch = await latestCharter(p.id);
+    if (!ch || ch.creator_status !== "approved") fail(409, "charter_not_approved", "The creator needs to approve the charter first.");
+    const prev = await latest("fp_interviews", p.id);
+    if (prev && Object.keys(prev.answers || {}).length) fail(409, "has_answers", "The creator already started answering. Edit the questions instead.");
+    const out = await generateJson({
+      action: "ai.interview", actor: who.email, productId: p.id,
+      system: INTERVIEW_SYSTEM, prompt: interviewPrompt(ch.content), schema: InterviewSchema,
+    });
+    const questions = out.questions.slice(0, 15).map((x) => ({ id: qid(), q: x.q, why: x.why, chapter: x.chapter }));
+    if (questions.length < 3) fail(502, "ai_bad_output", "The AI returned too few questions. Try again.");
+    if (prev) await db().from("fp_interviews").update({ link_token: null }).eq("product_id", p.id);
+    const row = must(await db().from("fp_interviews").insert({
+      product_id: p.id, charter_id: ch.id, charter_version: ch.version, questions, status: "draft",
+    }).select("*").single(), "save the interview");
+    await logEvent({ product_id: p.id, actor: who.email, action: "interview.generate", detail: { questions: questions.length } });
+    return { interview: await interviewView(row) };
+  },
+
+  async interview_save_questions(who, b) {
+    const p = await loadProduct(who, b.id);
+    const iv = await latest("fp_interviews", p.id);
+    if (!iv) fail(409, "no_interview", "Write the questions first.");
+    if (iv.status === "completed") fail(409, "completed", "The creator already finished this interview.");
+    const list = Array.isArray(b.questions) ? b.questions : [];
+    if (list.length < 3 || list.length > 15) fail(400, "bad_questions", "Keep between 3 and 15 questions.");
+    const known = new Set((iv.questions || []).map((q: { id: string }) => q.id));
+    // deno-lint-ignore no-explicit-any
+    const questions = list.map((x: any) => {
+      const q = str(x?.q, 500);
+      if (!q) fail(400, "bad_questions", "A question can't be empty.");
+      return { id: known.has(String(x?.id)) ? String(x.id) : qid(), q, why: str(x?.why, 300), chapter: str(x?.chapter, 200) };
+    });
+    const row = must(await db().from("fp_interviews").update({ questions, updated_at: now() }).eq("id", iv.id).select("*").single(), "save the questions");
+    await logEvent({ product_id: p.id, actor: who.email, action: "interview.save_questions", detail: { questions: questions.length } });
+    return { interview: await interviewView(row) };
+  },
+
+  async interview_send(who, b) {
+    const p = await loadProduct(who, b.id);
+    const iv = await latest("fp_interviews", p.id);
+    if (!iv) fail(409, "no_interview", "Write the questions first.");
+    if (!SECRETS.linkSecret) fail(500, "not_configured", "Link signing isn't set up on the server yet.");
+    const t = randomId(18);
+    const exp = Math.floor(Date.now() / 1000) + CONFIG.linkDays * 86400;
+    must(await db().from("fp_interviews").update({
+      link_token: t, link_expires_at: new Date(exp * 1000).toISOString(),
+      status: iv.status === "draft" ? "sent" : iv.status, sent_at: iv.sent_at || now(), updated_at: now(),
+    }).eq("id", iv.id), "make the link");
+    const token = await signLink(SECRETS.linkSecret, { k: "interview", t, exp });
+    await logEvent({ product_id: p.id, actor: who.email, action: "interview.send", detail: { expires: exp } });
+    return { url: `${CONFIG.appUrl}/i/${token}`, expires_at: new Date(exp * 1000).toISOString() };
+  },
+
+  async interview_link_revoke(who, b) {
+    const p = await loadProduct(who, b.id);
+    must(await db().from("fp_interviews").update({ link_token: null }).eq("product_id", p.id), "turn off the link");
+    await logEvent({ product_id: p.id, actor: who.email, action: "interview.link_revoke" });
+    return { revoked: true };
+  },
+
+  // Retry turning a saved voice note into text (e.g. after adding a Gemini key).
+  async interview_transcribe(who, b) {
+    const p = await loadProduct(who, b.id);
+    const iv = await latest("fp_interviews", p.id);
+    if (!iv) fail(409, "no_interview", "No interview yet.");
+    const q = str(b.qid, 20);
+    if (!iv.answers?.[q]?.audio_path) fail(400, "no_audio", "That answer has no voice note.");
+    await transcribeAnswer(iv, p, q, who.email);
+    return { interview: await interviewView(await latest("fp_interviews", p.id)) };
   },
 
   async sample_link_revoke(who, b) {

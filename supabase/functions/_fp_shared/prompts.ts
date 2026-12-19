@@ -203,3 +203,25 @@ ${JSON.stringify(direction)}
 ${sample ? `SAMPLE THE CREATOR WAS SHOWN (keep the charter consistent with it)\n${JSON.stringify({ title: sample.title, subtitle: sample.subtitle, toc: sample.toc }).slice(0, 3000)}\n` : ""}
 Write the product charter.`;
 }
+
+// ── Creator interview ──────────────────────────────────────────────────
+export const InterviewSchema = z.object({
+  questions: z.array(z.object({
+    q: z.string().describe("One clear, friendly question the creator can answer by voice in 1-3 minutes"),
+    why: z.string().describe("One short line for the creator: why we ask this"),
+    chapter: z.string().describe("Which charter chapter or method step this feeds"),
+  })).describe("About 10 questions, in a natural order"),
+  self_check: z.string(),
+});
+
+export const INTERVIEW_SYSTEM = `You write the interview questions a Forge builder sends to a creator so the ebook carries the creator's real expertise, stories and examples.
+${RULES}
+Ask for what only the creator knows: their own story, real examples from their work or life, the exact steps they use, mistakes people make, what they tell people in DMs. Each question asks for one thing. No yes/no questions. Warm and simple, written to the creator as "you". Never ask for income figures or private data about other people.`;
+
+// deno-lint-ignore no-explicit-any
+export function interviewPrompt(charter: any): string {
+  return `APPROVED CHARTER
+${JSON.stringify(charter).slice(0, 12000)}
+
+Write about 10 interview questions that cover every method step and chapter, starting with an easy one about their own story. Use the "creator_provides" list.`;
+}

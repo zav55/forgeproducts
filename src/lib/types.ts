@@ -81,3 +81,11 @@ export type CharterView = {
   sent_at: string | null; responded_at: string | null; updated_at: string;
   link_live: boolean; link_expires_at: string | null;
 };
+
+export type InterviewQuestion = { id: string; q: string; why: string; chapter: string };
+export type InterviewAnswer = { text?: string; audio_path?: string; audio_url?: string | null; transcript?: string; transcript_status?: string; updated_at?: string };
+export type InterviewView = {
+  id: string; charter_version: number; questions: InterviewQuestion[]; answers: Record<string, InterviewAnswer>;
+  status: "draft" | "sent" | "in_progress" | "completed"; answered: number; total: number;
+  sent_at: string | null; completed_at: string | null; updated_at: string; link_live: boolean; link_expires_at: string | null;
+};

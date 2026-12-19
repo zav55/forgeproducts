@@ -10,7 +10,7 @@ Work in phases, one branch + PR per phase, never push to `main`.
 | `src/pdf/` | PDFs drawn in the browser with `@react-pdf/renderer` (Inter). |
 | `supabase/migrations/` | SQL for `fp_*` tables, the `fp_files` bucket and read-only helpers. |
 | `supabase/functions/fp_api` | Signed-in builder API (ForgeOS session token). |
-| `supabase/functions/fp_public` | Public creator links (signed 14-day tokens): sample preview, charter approval. |
+| `supabase/functions/fp_public` | Public creator links (signed 14-day tokens): sample preview, charter approval, interview. |
 | `supabase/functions/_fp_shared` | Config, AI, prompts (with the agent rules), crypto, session, Gemini. |
 
 ## Hard rules
