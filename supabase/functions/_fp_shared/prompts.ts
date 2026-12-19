@@ -152,3 +152,54 @@ ${JSON.stringify(direction)}
 
 Write the sample: a title and subtitle, a table of contents (5-7 chapters following the method steps), the introduction, and the one chapter that best shows the method, with a short worksheet. Then list what their audience keeps asking for.`;
 }
+
+// ── Product charter (with the method map) ──────────────────────────────
+export const CharterSchema = z.object({
+  title: z.string(),
+  subtitle: z.string(),
+  audience: z.string().describe("Exactly who this ebook is for, in the audience's own terms"),
+  promise: z.string().describe("One sentence: what the reader will be able to do after reading. No income or health guarantees."),
+  transformation: z.object({
+    before: z.string().describe("Where the reader is now: the struggle, in their words"),
+    after: z.string().describe("Where they are after following the method"),
+  }),
+  method: z.object({
+    name: z.string().describe("A short, original name for the creator's method (not borrowed from any other company)"),
+    steps: z.array(z.object({
+      name: z.string(),
+      what: z.string().describe("What the reader does in this step"),
+      why: z.string().describe("Why it works, from the creator's content"),
+    })).describe("3 to 5 steps"),
+  }),
+  format: z.literal("ebook"),
+  chapters: z.array(z.object({
+    title: z.string(),
+    outcome: z.string().describe("What the reader can do after this chapter"),
+    worksheet: z.string().describe("The worksheet or exercise at the end of the chapter"),
+  })).describe("5 to 8 chapters that follow the method steps"),
+  price_usd: z.number(),
+  bonuses: z.array(z.string()).describe("0 to 3 simple bonuses the creator can really deliver (e.g. a checklist); none if not obvious"),
+  creator_provides: z.array(z.string()).describe("What we will ask the creator for in the interview: stories, examples, steps only they know"),
+  not_included: z.array(z.string()).describe("What this ebook does NOT promise or cover, to keep it honest"),
+  self_check: z.string(),
+});
+export type Charter = z.infer<typeof CharterSchema>;
+
+export const CHARTER_SYSTEM = `You write the product charter for an ebook a Forge builder will make with a creator. The creator reads it on their phone and approves it or asks for changes, so it must be clear, short and honest.
+${RULES}
+The method map is the heart of the charter: 3-5 steps that come from what the creator already teaches in their posts. Name the method originally. Where the method needs the creator's own experience, list it under creator_provides instead of inventing it.`;
+
+// deno-lint-ignore no-explicit-any
+export function charterPrompt(dossier: string, audit: any, direction: any, sample: any): string {
+  return `CREATOR DATA
+${dossier}
+
+AUDIT
+${JSON.stringify(audit).slice(0, 8000)}
+
+CHOSEN DIRECTION (the builder may have edited it; follow it)
+${JSON.stringify(direction)}
+
+${sample ? `SAMPLE THE CREATOR WAS SHOWN (keep the charter consistent with it)\n${JSON.stringify({ title: sample.title, subtitle: sample.subtitle, toc: sample.toc }).slice(0, 3000)}\n` : ""}
+Write the product charter.`;
+}

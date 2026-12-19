@@ -7,4 +7,5 @@ Forge's own product system: turn a creator's real content and expertise into a f
 
 ## Build status
 - Phase 1 (creator + audit + sample): see [docs/PHASE-1.md](docs/PHASE-1.md)
+- Phase 1b (charter + creator approval): see [docs/PHASE-1B.md](docs/PHASE-1B.md)
 - How to run, deploy and test: [CLAUDE.md](CLAUDE.md)

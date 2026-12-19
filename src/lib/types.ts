@@ -62,3 +62,22 @@ export type SampleView = {
 };
 
 export type Me = { email: string; workspace: string; admin: boolean; plan: string; gemini_key: { hint: string; updated_at: string } | null; ai_model: string };
+
+export type CharterContent = {
+  title: string; subtitle: string; audience: string; promise: string;
+  transformation: { before: string; after: string };
+  method: { name: string; steps: { name: string; what: string; why: string }[] };
+  format: "ebook";
+  chapters: { title: string; outcome: string; worksheet: string }[];
+  price_usd: number; bonuses: string[]; creator_provides: string[]; not_included: string[];
+  self_check: string;
+};
+
+export type CharterStatus = "draft" | "pending" | "approved" | "changes";
+
+export type CharterView = {
+  id: string; version: number; content: CharterContent; creator_status: CharterStatus;
+  creator_notes: string | null; creator_name: string | null; approved_at: string | null;
+  sent_at: string | null; responded_at: string | null; updated_at: string;
+  link_live: boolean; link_expires_at: string | null;
+};

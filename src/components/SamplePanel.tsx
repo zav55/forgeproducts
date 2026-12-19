@@ -48,7 +48,7 @@ export function EstimateCard({ e }: { e: Estimate }) {
   );
 }
 
-export function SamplePanel({ data, canEdit, onChange }: { data: ProductData; canEdit: boolean; onChange: () => Promise<unknown> }) {
+export function SamplePanel({ data, canEdit, onChange, onNext }: { data: ProductData; canEdit: boolean; onChange: () => Promise<unknown>; onNext?: () => void }) {
   const toast = useToast();
   const { me } = useAuth();
   const [busy, setBusy] = useState<"" | "gen" | "cover" | "link" | "pdf" | "off">("");
@@ -213,6 +213,12 @@ export function SamplePanel({ data, canEdit, onChange }: { data: ProductData; ca
         </details>
         {c.self_check && <p className="tiny faint"><b>AI self-check:</b> {c.self_check}</p>}
       </div>
+      {onNext && (
+        <div className="card row between" style={{ flexWrap: "wrap", gap: 12 }}>
+          <div className="small"><b>Creator said yes?</b> <span className="muted">Next, write the charter and send it for approval.</span></div>
+          <Button onClick={onNext}>Go to charter {Icon.arrow()}</Button>
+        </div>
+      )}
     </div>
   );
 }

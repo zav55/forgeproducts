@@ -3,17 +3,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AuditPanel } from "../components/AuditPanel";
 import { SamplePanel } from "../components/SamplePanel";
+import { CharterPanel } from "../components/CharterPanel";
 import { Button, ease, Icon, Page, Skeleton, useToast } from "../components/ui";
 import { api } from "../lib/api";
 import { initials, SOURCE_LABEL, STATUS_LABEL } from "../lib/format";
-import type { AuditRow, Product, SampleView } from "../lib/types";
+import type { AuditRow, CharterView, Product, SampleView } from "../lib/types";
 
-export type ProductData = { product: Product; audit: AuditRow | null; sample: SampleView | null; mine: boolean };
+export type ProductData = { product: Product; audit: AuditRow | null; sample: SampleView | null; charter: CharterView | null; mine: boolean };
 
 const STEPS = [
   { key: "audit", label: "Audit & opportunity" },
   { key: "sample", label: "Sample" },
-  { key: "charter", label: "Charter", later: true },
+  { key: "charter", label: "Charter" },
   { key: "interview", label: "Interview", later: true },
   { key: "build", label: "Build", later: true },
   { key: "launch", label: "Launch kit", later: true },
@@ -42,7 +43,10 @@ export default function ProductPage() {
   }, [id, nav, toast]);
 
   useEffect(() => {
-    load().then((d) => { if (d && d.audit?.chosen_direction != null) setStep("sample"); });
+    load().then((d) => {
+      if (!d || d.audit?.chosen_direction == null) return;
+      setStep(d.charter ? "charter" : "sample");
+    });
   }, [load]);
 
   const autoRun = params.get("run") === "audit";
@@ -53,7 +57,7 @@ export default function ProductPage() {
   }
   const p = data.product;
   const chosen = data.audit?.chosen_direction != null;
-  const isDone = (k: StepKey) => (k === "audit" && chosen) || (k === "sample" && !!data.sample?.link_live);
+  const isDone = (k: StepKey) => (k === "audit" && chosen) || (k === "sample" && !!data.sample?.link_live) || (k === "charter" && data.charter?.creator_status === "approved");
 
   async function archive() {
     if (!confirm("Archive this product? Its preview link stops working.")) return;
@@ -82,12 +86,12 @@ export default function ProductPage() {
 
       <div className="steps" role="tablist" style={{ marginBottom: 22 }}>
         {STEPS.map((s, i) => {
-          const locked = "later" in s || (s.key === "sample" && !chosen);
+          const locked = "later" in s || ((s.key === "sample" || s.key === "charter") && !chosen);
           return (
             <button key={s.key} role="tab" aria-selected={step === s.key}
               className={`step ${step === s.key ? "on" : ""} ${isDone(s.key) ? "done" : ""} ${locked ? "locked" : ""}`}
               onClick={() => !locked && setStep(s.key)}
-              title={"later" in s ? "Coming in the next build phase" : s.key === "sample" && !chosen ? "Pick a direction first" : ""}>
+              title={"later" in s ? "Coming in the next build phase" : !chosen && (s.key === "sample" || s.key === "charter") ? "Pick a direction first" : ""}>
               <span className="n">{isDone(s.key) ? Icon.check(12) : "later" in s ? Icon.lock(11) : i + 1}</span>
               {s.label}
             </button>
@@ -101,7 +105,8 @@ export default function ProductPage() {
             <AuditPanel data={data} canEdit={data.mine} autoRun={autoRun} onAutoRunStarted={clearAutoRun}
               onChange={load} onChosen={async () => { await load(); setStep("sample"); }} />
           )}
-          {step === "sample" && <SamplePanel data={data} canEdit={data.mine} onChange={load} />}
+          {step === "sample" && <SamplePanel data={data} canEdit={data.mine} onChange={load} onNext={() => setStep("charter")} />}
+          {step === "charter" && <CharterPanel data={data} canEdit={data.mine} onChange={load} />}
         </motion.div>
       </AnimatePresence>
     </Page>
