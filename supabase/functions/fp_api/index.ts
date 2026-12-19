@@ -1,6 +1,7 @@
 // Forge Products: builder API (signed-in). POST { action, ... } with the ForgeOS
 // session token in the x-forgeos-session header.
 //
+// Phase 1b actions: charter_generate, charter_save, charter_send, charter_link_revoke.
 // Phase 1 actions: me, key_save, key_delete, creators, creator, scan,
 // product_create, products, product, product_update, product_archive,
 // audit_run, direction_choose, sample_generate, sample_cover,
@@ -16,7 +17,7 @@ import { db, logEvent, must } from "../_fp_shared/db.ts";
 import { CORS, fail, handleError, json, readBody, str } from "../_fp_shared/http.ts";
 import { requireWho, type Who } from "../_fp_shared/session.ts";
 import { generateJson } from "../_fp_shared/ai.ts";
-import { AUDIT_SYSTEM, AuditSchema, auditPrompt, creatorDossier, SAMPLE_SYSTEM, SampleSchema, samplePrompt } from "../_fp_shared/prompts.ts";
+import { AUDIT_SYSTEM, AuditSchema, auditPrompt, CHARTER_SYSTEM, CharterSchema, charterPrompt, creatorDossier, SAMPLE_SYSTEM, SampleSchema, samplePrompt } from "../_fp_shared/prompts.ts";
 import { launchEstimate } from "../_fp_shared/estimate.ts";
 import { builderGeminiKey, coverImage } from "../_fp_shared/gemini.ts";
 
@@ -103,6 +104,24 @@ async function sampleView(s: any) {
     created_at: s.created_at,
   };
 }
+
+// deno-lint-ignore no-explicit-any
+async function latestCharter(productId: string): Promise<any> {
+  return must(await db().from("fp_charters").select("*").eq("product_id", productId)
+    .order("version", { ascending: false }).limit(1).maybeSingle(), "load the charter");
+}
+// deno-lint-ignore no-explicit-any
+function charterView(c: any) {
+  if (!c) return null;
+  return {
+    id: c.id, version: c.version, content: c.content, creator_status: c.creator_status,
+    creator_notes: c.creator_notes, creator_name: c.creator_name, approved_at: c.approved_at,
+    sent_at: c.sent_at, responded_at: c.responded_at, updated_at: c.updated_at,
+    link_live: !!c.link_token && (!c.link_expires_at || new Date(c.link_expires_at) > new Date()),
+    link_expires_at: c.link_expires_at,
+  };
+}
+const now = () => new Date().toISOString();
 
 // ── Actions ─────────────────────────────────────────────────────────────
 const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unknown>> = {
@@ -210,7 +229,8 @@ const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unkno
     const p = await loadProduct(who, b.id);
     const audit = await latest("fp_audits", p.id);
     const sample = await latest("fp_samples", p.id);
-    return { product: p, audit, sample: await sampleView(sample), mine: p.owner_id === who.email };
+    const charter = await latestCharter(p.id);
+    return { product: p, audit, sample: await sampleView(sample), charter: charterView(charter), mine: p.owner_id === who.email };
   },
 
   async product_update(who, b) {
@@ -231,6 +251,7 @@ const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unkno
     const p = await loadProduct(who, b.id);
     must(await db().from("fp_products").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", p.id), "archive the product");
     await db().from("fp_samples").update({ preview_token: null }).eq("product_id", p.id);
+    await db().from("fp_charters").update({ link_token: null }).eq("product_id", p.id);
     await logEvent({ product_id: p.id, actor: who.email, action: "product.archive" });
     return { archived: true };
   },
@@ -352,6 +373,88 @@ const actions: Record<string, (who: Who, b: Body, req: Request) => Promise<unkno
     const token = await signLink(SECRETS.linkSecret, { k: "sample", t, exp });
     await logEvent({ product_id: p.id, actor: who.email, action: "sample.link", detail: { expires: exp } });
     return { url: `${CONFIG.appUrl}/s/${token}`, token, expires_at: new Date(exp * 1000).toISOString() };
+  },
+
+  // ── Phase 1b: charter ─────────────────────────────────────────────────
+  async charter_generate(who, b) {
+    const p = await loadProduct(who, b.id);
+    const a = await latest("fp_audits", p.id);
+    if (!a || a.chosen_direction === null || a.chosen_direction === undefined) fail(409, "no_direction", "Pick a direction first.");
+    const prev = await latestCharter(p.id);
+    if (prev?.creator_status === "approved") fail(409, "already_approved", "The creator already approved this charter. Edit it to make a new version.");
+    const d = await forgeDetail(who, p.creator_source, p.creator_ref);
+    if (!d) fail(404, "not_found", "This creator isn't in your Forge lists any more.");
+    const sample = await latest("fp_samples", p.id);
+    const content = await generateJson({
+      action: "ai.charter", actor: who.email, productId: p.id,
+      system: CHARTER_SYSTEM, prompt: charterPrompt(creatorDossier(d), a.audit, a.directions[a.chosen_direction], sample?.content), schema: CharterSchema,
+    });
+    content.price_usd = Math.max(1, Math.round(Number(p.price ?? content.price_usd) || 19));
+    // A new version replaces the old one's link.
+    await db().from("fp_charters").update({ link_token: null }).eq("product_id", p.id);
+    const row = must(await db().from("fp_charters").insert({
+      product_id: p.id, version: (prev?.version || 0) + 1, content, creator_status: "draft",
+    }).select("*").single(), "save the charter");
+    await db().from("fp_products").update({ status: "charter", updated_at: now() }).eq("id", p.id).in("status", ["audit", "sample", "charter"]);
+    await logEvent({ product_id: p.id, actor: who.email, action: "charter.generate", detail: { version: row.version } });
+    return { charter: charterView(row) };
+  },
+
+  async charter_save(who, b) {
+    const p = await loadProduct(who, b.id);
+    const prev = await latestCharter(p.id);
+    if (!prev) fail(409, "no_charter", "Make the charter first.");
+    const parsed = CharterSchema.safeParse(b.content);
+    if (!parsed.success) fail(400, "bad_charter", "Some charter fields are missing or empty.");
+    const content = parsed.data;
+    if (JSON.stringify(content).length > 40_000) fail(413, "too_large", "The charter is too long.");
+    if (!content.title.trim() || !content.promise.trim() || !content.audience.trim()) fail(400, "bad_charter", "Title, promise and who it's for can't be empty.");
+    if (content.method.steps.some((x) => !x.name.trim() || !x.what.trim())) fail(400, "bad_charter", "Each method step needs a name and what the reader does.");
+    if (content.chapters.some((x) => !x.title.trim())) fail(400, "bad_charter", "Every chapter needs a title.");
+    if (content.method.steps.length < 3 || content.method.steps.length > 5) fail(400, "bad_charter", "The method needs 3 to 5 steps.");
+    if (content.chapters.length < 3 || content.chapters.length > 12) fail(400, "bad_charter", "The ebook needs 3 to 12 chapters.");
+    if (!Number.isFinite(content.price_usd) || content.price_usd < 1 || content.price_usd > 9999) fail(400, "bad_price", "Price must be between $1 and $9,999.");
+    let row;
+    if (!prev.sent_at) {
+      // Never sent: edit in place.
+      row = must(await db().from("fp_charters").update({ content, updated_at: now() }).eq("id", prev.id).select("*").single(), "save the charter");
+    } else {
+      // The creator has seen the old text: keep it, make a new version (needs approval again).
+      await db().from("fp_charters").update({ link_token: null }).eq("product_id", p.id);
+      row = must(await db().from("fp_charters").insert({
+        product_id: p.id, version: prev.version + 1, content, creator_status: "draft",
+      }).select("*").single(), "save the charter");
+      if (prev.creator_status === "approved") {
+        await db().from("fp_products").update({ status: "charter", updated_at: now() }).eq("id", p.id);
+      }
+    }
+    await db().from("fp_products").update({ price: content.price_usd, title: content.title, audience: content.audience, updated_at: now() }).eq("id", p.id);
+    await logEvent({ product_id: p.id, actor: who.email, action: "charter.save", detail: { version: row.version, new_version: row.id !== prev.id } });
+    return { charter: charterView(row) };
+  },
+
+  async charter_send(who, b) {
+    const p = await loadProduct(who, b.id);
+    const c = await latestCharter(p.id);
+    if (!c) fail(409, "no_charter", "Make the charter first.");
+    if (c.creator_status === "approved") fail(409, "already_approved", "The creator already approved this charter.");
+    if (!SECRETS.linkSecret) fail(500, "not_configured", "Link signing isn't set up on the server yet.");
+    const t = randomId(18);
+    const exp = Math.floor(Date.now() / 1000) + CONFIG.linkDays * 86400;
+    must(await db().from("fp_charters").update({
+      link_token: t, link_expires_at: new Date(exp * 1000).toISOString(),
+      creator_status: "pending", sent_at: c.sent_at || now(), updated_at: now(),
+    }).eq("id", c.id), "make the link");
+    const token = await signLink(SECRETS.linkSecret, { k: "charter", t, exp });
+    await logEvent({ product_id: p.id, actor: who.email, action: "charter.send", detail: { version: c.version, expires: exp } });
+    return { url: `${CONFIG.appUrl}/c/${token}`, expires_at: new Date(exp * 1000).toISOString() };
+  },
+
+  async charter_link_revoke(who, b) {
+    const p = await loadProduct(who, b.id);
+    must(await db().from("fp_charters").update({ link_token: null }).eq("product_id", p.id), "turn off the link");
+    await logEvent({ product_id: p.id, actor: who.email, action: "charter.link_revoke" });
+    return { revoked: true };
   },
 
   async sample_link_revoke(who, b) {

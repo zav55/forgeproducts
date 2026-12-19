@@ -10,7 +10,7 @@ Work in phases, one branch + PR per phase, never push to `main`.
 | `src/pdf/` | PDFs drawn in the browser with `@react-pdf/renderer` (Inter). |
 | `supabase/migrations/` | SQL for `fp_*` tables, the `fp_files` bucket and read-only helpers. |
 | `supabase/functions/fp_api` | Signed-in builder API (ForgeOS session token). |
-| `supabase/functions/fp_public` | Public creator links (signed 14-day tokens). |
+| `supabase/functions/fp_public` | Public creator links (signed 14-day tokens): sample preview, charter approval. |
 | `supabase/functions/_fp_shared` | Config, AI, prompts (with the agent rules), crypto, session, Gemini. |
 
 ## Hard rules
@@ -20,6 +20,7 @@ Work in phases, one branch + PR per phase, never push to `main`.
 - The browser never reads `fp_*` tables directly: RLS is on with no policies; everything goes through `fp_api` / `fp_public`, which check ownership (builder = `owner_id`, admins in `OWNER_EMAILS` see all).
 - AI model lives in one place: `FP_AI_MODEL` (default `claude-haiku-5-5`), see `_fp_shared/config.ts`.
 - Agent rules are in `_fp_shared/prompts.ts` (`RULES`) and go into every prompt.
+- Charters: an edit after the creator saw a version makes a new version; approval is per version. Building (Phase 3) must require an approved charter.
 - Samples are private, marked "Sample made for @creator — not for sale" on every page, never published or sold.
 - Pin npm versions exactly, and only to releases that are at least two weeks old.
 

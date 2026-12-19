@@ -11,6 +11,7 @@ import Settings from "./pages/Settings";
 
 // The public sample page is the only page creators see; keep it in its own chunk.
 const PublicSample = lazy(() => import("./pages/PublicSample"));
+const PublicCharter = lazy(() => import("./pages/PublicCharter"));
 
 function TopBar() {
   const { me } = useAuth();
@@ -45,11 +46,12 @@ export default function App() {
   const { me, loading } = useAuth();
   const loc = useLocation();
 
-  if (loc.pathname.startsWith("/s/")) {
+  if (loc.pathname.startsWith("/s/") || loc.pathname.startsWith("/c/")) {
     return (
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/s/:token" element={<PublicSample />} />
+          <Route path="/c/:token" element={<PublicCharter />} />
         </Routes>
       </Suspense>
     );
