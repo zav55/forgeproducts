@@ -28,6 +28,11 @@ async function post<T>(fn: string, body: Json, withSession: boolean): Promise<T>
 
 /** Signed-in builder API. */
 export const api = <T = Json>(action: string, body: Json = {}) => post<T>("fp_api", { action, ...body }, true);
+/** ForgeOS's own Scan, called straight from the browser like the ForgeOS web app
+ *  does (a deep scan can take ~2 min, too long to wait on inside fp_api). */
+export const forgeScan = (handle: string, deep: boolean) =>
+  post<Json>("creator-scan", { action: deep ? "deep" : "scan", username: handle.replace(/^@/, ""), sessionToken: lsGet(TOKEN_KEY) }, true);
+
 /** Public links (no login). */
 export const publicApi = <T = Json>(action: string, body: Json = {}) => post<T>("fp_public", { action, ...body }, false);
 
