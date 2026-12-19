@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Icon, Item, Page, Sheet, Skeleton, Stagger, useToast } from "../components/ui";
-import { api } from "../lib/api";
+import { api, forgeScan } from "../lib/api";
 import { fmtNum, initials, SOURCE_LABEL } from "../lib/format";
 import type { CreatorDetail, ForgeCreator, Source } from "../lib/types";
 
@@ -50,13 +50,13 @@ export default function NewProduct() {
     if (!pick || !detail) return;
     setBusy("scan");
     try {
-      if (!detail.scanned) { setStage("Scanning the profile…"); await api("scan", { handle: pick.handle, deep: false }); }
+      if (!detail.scanned) { setStage("Scanning the profile…"); await forgeScan(pick.handle, false); }
       setStage("Reading their posts and comments…");
-      await api("scan", { handle: pick.handle, deep: true });
+      await forgeScan(pick.handle, true);
       toast("Creator data ready");
       await load();
       setDetail((await api<{ creator: CreatorDetail }>("creator", { source: pick.source, ref: pick.ref })).creator);
-    } catch (e) { toast((e as Error).message, true); }
+    } catch (e) { toast("Forge Scan: " + (e as Error).message, true); }
     setStage(""); setBusy("");
   }
 
